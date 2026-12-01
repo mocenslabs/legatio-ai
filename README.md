@@ -5,6 +5,7 @@
 ### The trust layer for autonomous AI agents
 
 **Deterministic policy. Human authorization. Cryptographic audit.**
+**AI Safety and Control Challenge (Drawerrr)** · 🏆 6th place, Delegated track · 68th overall
 
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen?style=flat-square)](#supporting-evidence)
 [![Python](https://img.shields.io/badge/Python-3.12-blue?style=flat-square&logo=python)](#)
@@ -14,6 +15,7 @@
 [![Phase](https://img.shields.io/badge/status-MVP-orange?style=flat-square)](docs/05-ROADMAP.md)
 
 [Documentation](docs/) · [Architecture](docs/02-ARCHITECTURE.md) · [MVP demo script](docs/MVP_DEMO.md) · [Contributing](CONTRIBUTING.md)
+
 
 </div>
 

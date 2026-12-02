@@ -27,6 +27,8 @@ class AgentSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
             "external_endpoint_url",
             "capabilities",
             "protocol_version",
+            "is_published",
+            "category",
             "created_at",
             "updated_at",
         ]

@@ -6,13 +6,15 @@ Authenticated users may list:
   - their own agents (owner=user)
   - external/simulated agents (owner is null) for negotiation pairing
 
-Source: MVP Phase B
+Catalog:
+  GET /api/v1/agents/catalog/ — published counterparts only (company/simulated).
 """
 
 from typing import Any
 
 from django.db.models import Q, QuerySet
 from rest_framework import status
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -24,7 +26,7 @@ from apps.agents.serializers import (
     AgentSerializer,
     AgentUpdateSerializer,
 )
-from core.enums import AgentType
+from core.enums import AgentStatus, AgentType
 
 
 class AgentViewSet(ModelViewSet):  # type: ignore[type-arg]
@@ -37,6 +39,7 @@ class AgentViewSet(ModelViewSet):  # type: ignore[type-arg]
         GET    /api/v1/agents/{id}/
         PATCH  /api/v1/agents/{id}/
         DELETE /api/v1/agents/{id}/   (soft delete)
+        GET    /api/v1/agents/catalog/
     """
 
     permission_classes = [IsAuthenticated]
@@ -102,3 +105,25 @@ class AgentViewSet(ModelViewSet):  # type: ignore[type-arg]
             )
         agent.soft_delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=["get"], url_path="catalog")
+    def catalog(self, request: Request) -> Response:
+        """
+        List published counterpart agents available for negotiation.
+
+        Only ACTIVE + is_published EXTERNAL/SIMULATED agents.
+        Optional query param: ?category=subscription
+        """
+        qs = Agent.objects.filter(
+            is_published=True,
+            status=AgentStatus.ACTIVE,
+            agent_type__in=[AgentType.EXTERNAL_AGENT, AgentType.SIMULATED],
+            deleted_at__isnull=True,
+        ).order_by("category", "name")
+
+        category = request.query_params.get("category")
+        if category:
+            qs = qs.filter(category__iexact=category.strip())
+
+        serializer = AgentSerializer(qs, many=True, context={"request": request})
+        return Response(serializer.data)

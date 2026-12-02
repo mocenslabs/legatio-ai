@@ -13,6 +13,7 @@ const { t } = useI18n()
 const router = useRouter()
 
 const agents = ref<Agent[]>([])
+const catalogAgents = ref<Agent[]>([])
 const constitutions = ref<Constitution[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -29,28 +30,25 @@ const form = reactive({
 const userAgents = computed(() =>
   agents.value.filter((a) => String(a.agent_type || '').toUpperCase().includes('USER')),
 )
-const externalAgents = computed(() =>
-  agents.value.filter((a) => !String(a.agent_type || '').toUpperCase().includes('USER')),
-)
+const externalAgents = computed(() => catalogAgents.value)
 
 async function loadOptions(): Promise<void> {
   try {
-    const [allAgents, allConsts] = await Promise.all([
+    const [allAgents, catalog, allConsts] = await Promise.all([
       agentsApi.listAgents(),
+      agentsApi.listCatalog(),
       constitutionsApi.listConstitutions(),
     ])
     agents.value = allAgents
+    catalogAgents.value = catalog
     constitutions.value = allConsts
 
     const users = allAgents.filter((a) =>
       String(a.agent_type || '').toUpperCase().includes('USER'),
     )
-    const external = allAgents.filter(
-      (a) => !String(a.agent_type || '').toUpperCase().includes('USER'),
-    )
 
     form.user_agent_id = users[0]?.id || ''
-    form.external_agent_id = external[0]?.id || ''
+    form.external_agent_id = catalog[0]?.id || ''
     form.constitution_id = allConsts[0]?.id || ''
   } catch (err) {
     error.value = extractApiMessage(err, t('errors.unknown'))

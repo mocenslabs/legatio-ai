@@ -162,8 +162,20 @@ class Command(BaseCommand):
                 "owner": None,
                 "description": "Simulated hotel booking agent",
                 "status": AgentStatus.ACTIVE,
+                "is_published": True,
+                "category": "travel",
             },
         )
+        if not created:
+            updated = False
+            if not getattr(hotel_agent, "is_published", False):
+                hotel_agent.is_published = True
+                updated = True
+            if not getattr(hotel_agent, "category", ""):
+                hotel_agent.category = "travel"
+                updated = True
+            if updated:
+                hotel_agent.save(update_fields=["is_published", "category"])
         self.stdout.write(
             self.style.SUCCESS(f"  ✓ Simulated: {hotel_agent.name}")
             if created
@@ -177,8 +189,20 @@ class Command(BaseCommand):
                 "owner": None,
                 "description": "Simulated ISP negotiation agent",
                 "status": AgentStatus.ACTIVE,
+                "is_published": True,
+                "category": "subscription",
             },
         )
+        if not created:
+            updated = False
+            if not getattr(isp_agent, "is_published", False):
+                isp_agent.is_published = True
+                updated = True
+            if not getattr(isp_agent, "category", ""):
+                isp_agent.category = "subscription"
+                updated = True
+            if updated:
+                isp_agent.save(update_fields=["is_published", "category"])
         self.stdout.write(
             self.style.SUCCESS(f"  ✓ Simulated: {isp_agent.name}")
             if created

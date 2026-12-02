@@ -13,6 +13,15 @@ export async function listAgents(): Promise<Agent[]> {
   return unwrapList(data)
 }
 
+/** Published counterparts for negotiation (catalog). */
+export async function listCatalog(category?: string): Promise<Agent[]> {
+  const { data } = await apiClient.get<Agent[] | PaginatedResponse<Agent>>(
+    '/agents/catalog/',
+    { params: category ? { category } : undefined },
+  )
+  return unwrapList(data)
+}
+
 export async function getAgent(id: string): Promise<Agent> {
   const { data } = await apiClient.get<Agent>(`/agents/${id}/`)
   return data

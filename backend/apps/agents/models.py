@@ -80,6 +80,19 @@ class Agent(models.Model):
         default="1.0",
         help_text="Protocol version supported by the agent.",
     )
+    # Catalog (company / simulated counterparts visible to end users)
+    is_published = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="If true, listed in the public counterpart catalog for negotiations.",
+    )
+    category = models.CharField(
+        max_length=50,
+        default="",
+        blank=True,
+        db_index=True,
+        help_text="Catalog category, e.g. subscription, travel, commerce.",
+    )
 
     # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
@@ -101,6 +114,7 @@ class Agent(models.Model):
         verbose_name_plural = "agents"
         ordering = ["-created_at"]
         indexes = [
+            models.Index(fields=["is_published", "status"], name="idx_agent_published"),
             models.Index(fields=["owner"], name="idx_agent_owner"),
             models.Index(fields=["agent_type"], name="idx_agent_type"),
             models.Index(fields=["status"], name="idx_agent_status"),

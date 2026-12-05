@@ -20,6 +20,7 @@ class AgentSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
         fields = [
             "id",
             "owner",
+            "organization",
             "agent_type",
             "name",
             "description",
@@ -35,6 +36,7 @@ class AgentSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
         read_only_fields = [
             "id",
             "owner",
+            "organization",
             "created_at",
             "updated_at",
         ]
@@ -44,7 +46,7 @@ class AgentCreateSerializer(serializers.Serializer):  # type: ignore[type-arg]
     """
     Create a USER_AGENT owned by the authenticated user.
 
-    External/simulated agents are seeded or created by ops — not via this endpoint.
+    External/simulated agents are seeded or created by ops / org endpoints.
     """
 
     name = serializers.CharField(max_length=100)
@@ -82,3 +84,19 @@ class AgentUpdateSerializer(serializers.ModelSerializer):  # type: ignore[type-a
             "capabilities",
             "protocol_version",
         ]
+
+
+class OrgCounterpartCreateSerializer(serializers.Serializer):  # type: ignore[type-arg]
+    """Create an organization-scoped catalog counterpart."""
+
+    organization_id = serializers.UUIDField()
+    name = serializers.CharField(max_length=100)
+    description = serializers.CharField(required=False, allow_blank=True, default="")
+    category = serializers.CharField(required=False, allow_blank=True, default="", max_length=50)
+    publish = serializers.BooleanField(required=False, default=False)
+
+
+class PublishAgentSerializer(serializers.Serializer):  # type: ignore[type-arg]
+    """Optional category when publishing."""
+
+    category = serializers.CharField(required=False, allow_blank=True, max_length=50)

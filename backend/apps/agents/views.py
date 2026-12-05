@@ -7,10 +7,14 @@ Authenticated users may list:
   - external/simulated agents (owner is null) for negotiation pairing
 
 Catalog:
-  GET /api/v1/agents/catalog/ — published counterparts only (company/simulated).
+  GET  /api/v1/agents/catalog/
+  POST /api/v1/agents/{id}/publish/
+  POST /api/v1/agents/{id}/unpublish/
+  POST /api/v1/agents/org-counterparts/
 """
 
 from typing import Any
+from uuid import UUID
 
 from django.db.models import Q, QuerySet
 from rest_framework import status
@@ -25,22 +29,22 @@ from apps.agents.serializers import (
     AgentCreateSerializer,
     AgentSerializer,
     AgentUpdateSerializer,
+    OrgCounterpartCreateSerializer,
+    PublishAgentSerializer,
 )
+from apps.agents.services.publish import (
+    AgentPublishError,
+    create_org_counterpart,
+    publish_agent,
+    unpublish_agent,
+)
+from apps.organizations.models import Organization
+from apps.organizations.services.membership import OrganizationPermissionError
 from core.enums import AgentStatus, AgentType
 
 
 class AgentViewSet(ModelViewSet):  # type: ignore[type-arg]
-    """
-    ViewSet for Agent.
-
-    Endpoints:
-        GET    /api/v1/agents/
-        POST   /api/v1/agents/
-        GET    /api/v1/agents/{id}/
-        PATCH  /api/v1/agents/{id}/
-        DELETE /api/v1/agents/{id}/   (soft delete)
-        GET    /api/v1/agents/catalog/
-    """
+    """ViewSet for Agent."""
 
     permission_classes = [IsAuthenticated]
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -51,7 +55,7 @@ class AgentViewSet(ModelViewSet):  # type: ignore[type-arg]
         if not user or not user.is_authenticated:
             return Agent.objects.none()
 
-        # Own agents + shared external/simulated (no owner)
+        # Own agents + shared external/simulated (no personal owner)
         return Agent.objects.filter(
             Q(owner=user)
             | Q(
@@ -68,6 +72,10 @@ class AgentViewSet(ModelViewSet):  # type: ignore[type-arg]
             return AgentCreateSerializer
         if self.action in ("partial_update", "update"):
             return AgentUpdateSerializer
+        if self.action == "publish":
+            return PublishAgentSerializer
+        if self.action == "create_org_counterpart":
+            return OrgCounterpartCreateSerializer
         return AgentSerializer
 
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
@@ -108,12 +116,7 @@ class AgentViewSet(ModelViewSet):  # type: ignore[type-arg]
 
     @action(detail=False, methods=["get"], url_path="catalog")
     def catalog(self, request: Request) -> Response:
-        """
-        List published counterpart agents available for negotiation.
-
-        Only ACTIVE + is_published EXTERNAL/SIMULATED agents.
-        Optional query param: ?category=subscription
-        """
+        """List published counterparts available for negotiation."""
         qs = Agent.objects.filter(
             is_published=True,
             status=AgentStatus.ACTIVE,
@@ -127,3 +130,65 @@ class AgentViewSet(ModelViewSet):  # type: ignore[type-arg]
 
         serializer = AgentSerializer(qs, many=True, context={"request": request})
         return Response(serializer.data)
+
+    @action(detail=True, methods=["post"], url_path="publish")
+    def publish(self, request: Request, pk: UUID | None = None) -> Response:
+        """Publish an org-scoped counterpart into the catalog."""
+        agent = self.get_object()
+        ser = PublishAgentSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        category = ser.validated_data.get("category")
+        try:
+            agent = publish_agent(
+                agent=agent,
+                actor=request.user,
+                category=category if category is not None else None,
+            )
+        except OrganizationPermissionError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        except AgentPublishError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(AgentSerializer(agent, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="unpublish")
+    def unpublish(self, request: Request, pk: UUID | None = None) -> Response:
+        """Remove an org-scoped counterpart from the catalog."""
+        agent = self.get_object()
+        try:
+            agent = unpublish_agent(agent=agent, actor=request.user)
+        except OrganizationPermissionError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        except AgentPublishError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(AgentSerializer(agent, context={"request": request}).data)
+
+    @action(detail=False, methods=["post"], url_path="org-counterparts")
+    def create_org_counterpart(self, request: Request) -> Response:
+        """Create a counterpart agent under an organization (owner/admin)."""
+        ser = OrgCounterpartCreateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        data = ser.validated_data
+        try:
+            org = Organization.objects.get(pk=data["organization_id"])
+        except Organization.DoesNotExist:
+            return Response(
+                {"error": "Organization not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        try:
+            agent = create_org_counterpart(
+                organization=org,
+                actor=request.user,
+                name=data["name"],
+                description=data.get("description") or "",
+                category=data.get("category") or "",
+                publish=bool(data.get("publish")),
+            )
+        except OrganizationPermissionError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        except AgentPublishError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            AgentSerializer(agent, context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
+        )

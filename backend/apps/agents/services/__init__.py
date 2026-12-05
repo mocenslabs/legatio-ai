@@ -1,1 +1,1 @@
-"""Services for the agents app."""
+"""Agent domain services."""

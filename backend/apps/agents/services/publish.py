@@ -29,21 +29,15 @@ class AgentPublishError(OrganizationError):
 
 def _membership_for_agent(agent: Agent, actor: Any) -> OrganizationMembership:
     if agent.organization_id is None:
-        raise AgentPublishError(
-            "Only organization-scoped counterpart agents can be published."
-        )
+        raise AgentPublishError("Only organization-scoped counterpart agents can be published.")
     membership = OrganizationMembership.objects.filter(
         organization_id=agent.organization_id,
         user=actor,
     ).first()
     if membership is None:
-        raise OrganizationPermissionError(
-            "You are not a member of this agent's organization."
-        )
+        raise OrganizationPermissionError("You are not a member of this agent's organization.")
     if membership.role not in (OrganizationRole.OWNER, OrganizationRole.ADMIN):
-        raise OrganizationPermissionError(
-            "Only organization owners and admins can publish agents."
-        )
+        raise OrganizationPermissionError("Only organization owners and admins can publish agents.")
     return membership
 
 

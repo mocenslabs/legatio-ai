@@ -75,9 +75,7 @@ def counterpart(org: Organization) -> Agent:
 
 @pytest.mark.django_db
 class TestPublishService:
-    def test_owner_can_publish_and_unpublish(
-        self, counterpart: Agent, owner: object
-    ) -> None:
+    def test_owner_can_publish_and_unpublish(self, counterpart: Agent, owner: object) -> None:
         agent = publish_agent(agent=counterpart, actor=owner, category="subscription")
         assert agent.is_published is True
         assert agent.category == "subscription"
@@ -130,9 +128,7 @@ class TestPublishService:
         with pytest.raises(AgentPublishError):
             publish_agent(agent=counterpart, actor=owner)
 
-    def test_create_org_counterpart_and_publish(
-        self, org: Organization, owner: object
-    ) -> None:
+    def test_create_org_counterpart_and_publish(self, org: Organization, owner: object) -> None:
         agent = create_org_counterpart(
             organization=org,
             actor=owner,
@@ -147,9 +143,7 @@ class TestPublishService:
         assert agent.category == "subscription"
         assert agent.agent_type == AgentType.EXTERNAL_AGENT
 
-    def test_create_org_counterpart_without_publish(
-        self, org: Organization, owner: object
-    ) -> None:
+    def test_create_org_counterpart_without_publish(self, org: Organization, owner: object) -> None:
         agent = create_org_counterpart(
             organization=org,
             actor=owner,

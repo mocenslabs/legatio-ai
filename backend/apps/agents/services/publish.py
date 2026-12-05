@@ -8,7 +8,7 @@ cannot be listed as negotiation counterparts.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from apps.agents.models import Agent
 from apps.organizations.models import OrganizationMembership
@@ -111,17 +111,20 @@ def create_org_counterpart(
     if agent_type not in (AgentType.EXTERNAL_AGENT, AgentType.SIMULATED):
         raise AgentPublishError("Counterpart agents must be EXTERNAL_AGENT or SIMULATED.")
 
-    agent = Agent.objects.create(
-        owner=None,
-        organization=organization,
-        agent_type=agent_type,
-        name=name.strip()[:100],
-        description=(description or "").strip(),
-        status=AgentStatus.ACTIVE,
-        is_published=False,
-        category=(category or "").strip()[:50],
-        capabilities=[],
-        protocol_version="1.0",
+    agent = cast(
+        Agent,
+        Agent.objects.create(
+            owner=None,
+            organization=organization,
+            agent_type=agent_type,
+            name=name.strip()[:100],
+            description=(description or "").strip(),
+            status=AgentStatus.ACTIVE,
+            is_published=False,
+            category=(category or "").strip()[:50],
+            capabilities=[],
+            protocol_version="1.0",
+        ),
     )
     if publish:
         return publish_agent(agent=agent, actor=actor, category=category or None)
